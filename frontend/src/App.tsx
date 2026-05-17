@@ -45,7 +45,7 @@ export default function App() {
           <div>
             <h1 className="text-xl font-semibold tracking-tight">LexGuard</h1>
             <p className="text-xs text-[var(--color-muted-foreground)]">
-              AI Rights &amp; Contract Intelligence — step 4 (PDF highlights)
+              AI Rights &amp; Contract Intelligence — step 5 (adversarial agents)
             </p>
           </div>
         </div>
@@ -187,28 +187,79 @@ function ClauseCard({
       </p>
       {clause.risks.length === 0 ? (
         <p className="rounded-md border border-dashed border-[var(--color-border)] px-3 py-2 text-xs text-[var(--color-muted-foreground)]">
-          Risk analysis pending — lawyer / adversary / consequence agents run
-          in step 5.
+          Agent stage did not produce a risk for this clause (likely a
+          Gemini quota or transient error — check backend logs).
         </p>
       ) : (
         clause.risks.map((r) => (
-          <div key={r.id} className="space-y-2 text-sm">
-            <p className="font-medium">{r.title}</p>
-            <p className="text-[var(--color-muted-foreground)]">
-              {r.plain_language}
-            </p>
+          <div key={r.id} className="space-y-3 text-sm">
+            <div>
+              <p className="font-medium">{r.title}</p>
+              <p className="text-[var(--color-muted-foreground)]">
+                {r.plain_language}
+              </p>
+            </div>
+
+            <details className="rounded-md border border-[var(--color-border)] bg-[var(--color-muted)]/30 px-3 py-2 text-xs">
+              <summary className="cursor-pointer font-semibold text-[var(--color-foreground)]">
+                Adversarial reasoning
+              </summary>
+              <div className="mt-2 space-y-2">
+                <div>
+                  <p className="text-[10px] uppercase tracking-wide text-[var(--color-muted-foreground)]">
+                    Your lawyer
+                  </p>
+                  <p className="text-[var(--color-foreground)]">
+                    {r.lawyer_view}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wide text-[var(--color-muted-foreground)]">
+                    Opposing counsel
+                  </p>
+                  <p className="text-[var(--color-foreground)]">
+                    {r.adversary_view}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wide text-[var(--color-muted-foreground)]">
+                    Synthesizer (Gemini 2.5 Pro)
+                  </p>
+                  <p className="text-[var(--color-foreground)]">
+                    {r.synthesis}
+                  </p>
+                </div>
+              </div>
+            </details>
+
             {r.consequences.length ? (
-              <ul className="list-disc space-y-1 pl-5 text-xs text-[var(--color-muted-foreground)]">
-                {r.consequences.map((s, i) => (
-                  <li key={i}>
-                    <span className="font-semibold text-[var(--color-foreground)]">
-                      {s.trigger}
-                    </span>{" "}
-                    — {s.impact}
-                    {s.estimated_cost ? ` (${s.estimated_cost})` : ""}
-                  </li>
-                ))}
-              </ul>
+              <div>
+                <p className="mb-1 text-[10px] uppercase tracking-wide text-[var(--color-muted-foreground)]">
+                  Consequence scenarios
+                </p>
+                <ul className="list-disc space-y-1 pl-5 text-xs text-[var(--color-muted-foreground)]">
+                  {r.consequences.map((s, i) => (
+                    <li key={i}>
+                      <span className="font-semibold text-[var(--color-foreground)]">
+                        {s.trigger}
+                      </span>{" "}
+                      — {s.impact}
+                      {s.estimated_cost ? ` (${s.estimated_cost})` : ""}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {r.redline_suggestion ? (
+              <div className="rounded-md border border-[var(--color-primary)]/30 bg-[var(--color-primary)]/5 px-3 py-2 text-xs">
+                <p className="mb-1 font-semibold text-[var(--color-primary)]">
+                  Suggested redline
+                </p>
+                <p className="text-[var(--color-foreground)]">
+                  {r.redline_suggestion}
+                </p>
+              </div>
             ) : null}
           </div>
         ))

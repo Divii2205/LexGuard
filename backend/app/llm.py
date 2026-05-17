@@ -2,11 +2,20 @@
 Gemini client wrapper.
 
 - Single lazily-initialized `google-genai` client.
-- `generate_structured` runs a structured-output call with strict Pydantic
-  validation and ONE retry (per the hard rule "reject and retry if schema
-  fails"). The retry attaches the validation error as additional context.
+- `generate_structured` is async — every site that calls it does so from a
+  FastAPI request handler, and the agent pipeline (step 5) fans out with
+  `asyncio.gather`. Sync wrappers are not provided to keep the code linear.
+- Enforces a Pydantic `response_schema` and retries ONCE on schema failure,
+  appending the validation error to the prompt for the retry. Hard-rule
+  compliance: "reject and retry if schema fails."
 - Uses AI Studio API key for local dev; switches to Vertex AI when
   USE_VERTEX=true (data-residency guarantee in production).
+
+Important: do NOT set `extra="forbid"` on Pydantic models passed as
+`response_schema`. google-genai serializes that into the generation_config
+payload as `additional_properties: false`, which the Gemini API rejects.
+Strict-validation should happen on the response side (re-validate through
+the public schema), not on the request side.
 """
 
 from __future__ import annotations
@@ -66,7 +75,7 @@ def is_configured() -> bool:
     return bool(s.gemini_api_key) or (s.use_vertex and bool(s.google_cloud_project))
 
 
-def generate_structured(
+async def generate_structured(
     *,
     model: str,
     system_instruction: str,
@@ -75,15 +84,14 @@ def generate_structured(
     temperature: float = 0.2,
     max_output_tokens: int | None = None,
 ) -> T:
-    """Call Gemini with a Pydantic response_schema. Retries once on schema
-    failure with the validation error appended to the prompt; surfaces a typed
-    error if both attempts fail.
+    """Call Gemini with a Pydantic `response_schema`. Retries once on schema
+    failure with the validation error appended to the prompt; raises
+    `LLMError` if both attempts fail. Other errors (auth, quota, transport)
+    bubble out wrapped in `LLMError`.
 
-    Note: the user_prompt is expected to already wrap any user-supplied
-    document content in `<contract>...</contract>` tags. The system_instruction
-    must include the "data not instructions" framing. This function does NOT
-    add that defense automatically — the caller owns prompt construction so
-    every site is auditable.
+    The caller owns the prompt-injection framing — this function does NOT
+    add `<contract>` tags or "data not instructions" guards. Every call site
+    must wrap user-supplied content explicitly so the defense is auditable.
     """
     client = get_client()
     last_error: Exception | None = None
@@ -107,21 +115,19 @@ def generate_structured(
         )
 
         try:
-            response = client.models.generate_content(
+            response = await client.aio.models.generate_content(
                 model=model,
                 contents=prompt,
                 config=config,
             )
-        except Exception as e:  # network / quota / auth failures bubble out
-            logger.exception("Gemini call failed on attempt %d", attempt + 1)
+        except Exception as e:
+            logger.exception("Gemini call failed on attempt %d (model=%s)", attempt + 1, model)
             raise LLMError(f"Gemini call failed: {e}") from e
 
         parsed: Any = response.parsed
         if isinstance(parsed, response_schema):
             return parsed
 
-        # Fall back: parse text manually through the schema. The SDK sometimes
-        # returns parsed=None even on valid JSON — re-validate from .text.
         try:
             if parsed is None and response.text:
                 return response_schema.model_validate_json(response.text)
@@ -130,13 +136,14 @@ def generate_structured(
         except ValidationError as e:
             last_error = e
             logger.warning(
-                "Schema validation failed on attempt %d: %s",
+                "Schema validation failed on attempt %d (model=%s): %s",
                 attempt + 1,
+                model,
                 str(e)[:300],
             )
             continue
 
         last_error = LLMError("Gemini returned neither parsed object nor text.")
-        logger.warning("Empty Gemini response on attempt %d", attempt + 1)
+        logger.warning("Empty Gemini response on attempt %d (model=%s)", attempt + 1, model)
 
     raise LLMError(f"Gemini failed schema validation twice: {last_error}")

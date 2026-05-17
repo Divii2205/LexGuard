@@ -28,6 +28,7 @@ from typing import Iterable
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
+from .agents import analyze_clauses, overall_severity_of
 from .config import get_settings
 from .fixtures import sample_response
 from .llm import LLMError, LLMNotConfigured, generate_structured, is_configured
@@ -176,10 +177,14 @@ def _locate(quote: str, page_text: str) -> tuple[int, int] | None:
 # --------------------------------------------------------------------------- #
 
 
-def extract_clauses(filename: str, raw_bytes: bytes) -> AnalyzeResponse:
-    """Run the step-3 extraction pipeline. Falls back to the step-2 fixture
-    when Gemini is not configured (so frontend dev keeps working without a
-    key)."""
+async def extract_clauses(filename: str, raw_bytes: bytes) -> AnalyzeResponse:
+    """Run the full pipeline: extraction → agent stage (lawyer + adversary +
+    consequence + synthesizer) → assembled AnalyzeResponse.
+
+    Falls back to the step-2 fixture when Gemini is not configured, so
+    frontend dev keeps working without a key. The fixture already carries
+    risks, so the agent stage is skipped in fallback mode.
+    """
     settings = get_settings()
     sha = hashlib.sha256(raw_bytes).hexdigest()
 
@@ -205,7 +210,7 @@ def extract_clauses(filename: str, raw_bytes: bytes) -> AnalyzeResponse:
     user_prompt = build_extraction_user_prompt(paginated)
 
     try:
-        result = generate_structured(
+        result = await generate_structured(
             model=settings.gemini_model_flash,
             system_instruction=EXTRACTION_SYSTEM_INSTRUCTION,
             user_prompt=user_prompt,
@@ -249,7 +254,7 @@ def extract_clauses(filename: str, raw_bytes: bytes) -> AnalyzeResponse:
                     char_end=char_end,
                     quote=ec.quote,
                 ),
-                risks=[],  # filled in step 5
+                risks=[],
             )
         )
 
@@ -261,6 +266,26 @@ def extract_clauses(filename: str, raw_bytes: bytes) -> AnalyzeResponse:
         page_count,
     )
 
+    # ----- Step 5 agent stage -----
+    enriched = await analyze_clauses(clauses) if clauses else clauses
+    overall = overall_severity_of(enriched)
+    risks_total = sum(len(c.risks) for c in enriched)
+    failed_count = sum(1 for c in enriched if not c.risks)
+    logger.info(
+        "agents hash=%s clauses=%d risks=%d agent_failures=%d overall=%s",
+        sha[:12],
+        len(enriched),
+        risks_total,
+        failed_count,
+        overall.value,
+    )
+
+    summary = _build_summary(
+        clauses=enriched,
+        overall=overall,
+        agent_failures=failed_count,
+    )
+
     return AnalyzeResponse(
         document=DocumentMeta(
             filename=filename,
@@ -268,11 +293,33 @@ def extract_clauses(filename: str, raw_bytes: bytes) -> AnalyzeResponse:
             word_count=_word_count(pages),
             sha256=sha,
         ),
-        overall_severity=SeverityLevel.INFO,
-        summary=(
-            f"Extracted {len(clauses)} material clause(s) from the document. "
-            "Risk analysis (lawyer / opposing counsel / consequences / "
-            "benchmark) is the next pipeline stage."
-        ),
-        clauses=clauses,
+        overall_severity=overall,
+        summary=summary,
+        clauses=enriched,
     )
+
+
+def _build_summary(
+    *,
+    clauses: list[Clause],
+    overall: SeverityLevel,
+    agent_failures: int,
+) -> str:
+    """Templated overall summary. A Gemini-generated executive summary could
+    land here later if the demo wants one — for now we stay deterministic."""
+    flagged = sum(1 for c in clauses if c.risks)
+    parts = [
+        f"Extracted {len(clauses)} material clause(s); risk analysis ran on "
+        f"{flagged} of them."
+    ]
+    if overall != SeverityLevel.INFO:
+        parts.append(f"Overall severity skews {overall.value}.")
+    else:
+        parts.append("No risks of medium or higher severity surfaced.")
+    if agent_failures:
+        parts.append(
+            f"{agent_failures} clause(s) had their agent stage fail (likely "
+            "Gemini quota or transient error); they appear without risk "
+            "analysis."
+        )
+    return " ".join(parts)

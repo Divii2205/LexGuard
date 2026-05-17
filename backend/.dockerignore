@@ -1,0 +1,27 @@
+# Keep the build context small. This file also doubles as .gcloudignore
+# guidance for the gcloud run deploy --source flow.
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secrets — never bake into images
+.env
+.env.*
+*.pem
+*.key
+service-account*.json
+gcp-credentials*.json
+
+# Docs / IDE
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

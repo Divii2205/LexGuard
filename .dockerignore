@@ -1,0 +1,51 @@
+# Keep the Cloud Build context small. This excludes everything not needed
+# for either the frontend build stage or the backend runtime stage.
+
+# Python
+**/__pycache__/
+**/*.pyc
+**/.venv/
+**/venv/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.coverage
+
+# Node — node_modules is recreated by `npm ci`, dist by `npm run build`
+**/node_modules/
+**/dist/
+**/dist-ssr/
+**/.vite/
+*.tsbuildinfo
+
+# Secrets — never bake into the image
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/service-account*.json
+**/gcp-credentials*.json
+
+# Git, IDE, OS
+.git/
+.gitignore
+.gitattributes
+.github/
+.claude/
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Docs (not needed at runtime)
+docs/
+*.md
+CLAUDE.md
+
+# Local Qdrant + uploads (defense-in-depth)
+qdrant_storage/
+uploads/
+tmp_pdfs/

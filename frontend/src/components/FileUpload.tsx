@@ -24,7 +24,10 @@ export function FileUpload({ onAnalyzed }: FileUploadProps) {
       try {
         const form = new FormData();
         form.append("file", file);
-        const res = await fetch("/analyze", { method: "POST", body: form });
+        // In dev, leave the path relative so Vite's proxy forwards to :8000.
+        // In prod (Vercel), set VITE_BACKEND_URL to the Cloud Run URL.
+        const backend = import.meta.env.VITE_BACKEND_URL ?? "";
+        const res = await fetch(`${backend}/analyze`, { method: "POST", body: form });
         if (!res.ok) {
           const body = await res.text();
           throw new Error(`Backend ${res.status}: ${body.slice(0, 200)}`);

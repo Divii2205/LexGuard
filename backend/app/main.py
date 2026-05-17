@@ -9,9 +9,11 @@ working without an API key. Per-IP rate limiting is on by default.
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from .config import get_settings
 from .extraction import extract_clauses
@@ -26,8 +28,8 @@ settings = get_settings()
 
 app = FastAPI(
     title="LexGuard API",
-    version="0.2.0",
-    description="AI contract intelligence — step 3 (real Gemini clause extraction).",
+    version="0.3.0",
+    description="AI contract intelligence — step 5 (adversarial multi-agent reasoning).",
 )
 
 app.add_middleware(
@@ -43,7 +45,7 @@ app.add_middleware(
 def health() -> dict[str, object]:
     return {
         "status": "ok",
-        "stage": "step-3-extraction",
+        "stage": "step-5-adversarial-agents",
         "gemini_configured": is_configured(),
         "rate_limit_per_min": settings.analyze_rate_per_min,
     }
@@ -73,7 +75,7 @@ async def analyze(file: UploadFile = File(...)) -> AnalyzeResponse:
         )
 
     try:
-        response = extract_clauses(filename=file.filename or "uploaded.pdf", raw_bytes=raw)
+        response = await extract_clauses(filename=file.filename or "uploaded.pdf", raw_bytes=raw)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
     except LLMError as e:
@@ -91,3 +93,17 @@ async def analyze(file: UploadFile = File(...)) -> AnalyzeResponse:
         response.overall_severity.value,
     )
     return response
+
+
+# ---------------------------------------------------------------------------
+# Serve the built frontend from the same Cloud Run service (single deploy).
+# /static/ exists only inside the production image — locally we run Vite
+# separately on :5173, so the mount is skipped if the dir is missing.
+# Mount LAST so /health and /analyze take precedence over the catch-all.
+# ---------------------------------------------------------------------------
+_STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+if _STATIC_DIR.exists():
+    app.mount("/", StaticFiles(directory=str(_STATIC_DIR), html=True), name="static")
+    logger.info("Serving static frontend from %s", _STATIC_DIR)
+else:
+    logger.info("No %s — running in API-only mode (frontend dev server expected on :5173)", _STATIC_DIR)
