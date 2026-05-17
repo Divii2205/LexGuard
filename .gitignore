@@ -1,0 +1,76 @@
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+
+# ---------- Node ----------
+node_modules/
+.pnp/
+.pnp.js
+.npm/
+.yarn/cache
+.yarn/install-state.gz
+dist/
+dist-ssr/
+build/
+*.tsbuildinfo
+
+# ---------- Vite ----------
+.vite/
+
+# ---------- Env / secrets ----------
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+service-account*.json
+gcp-credentials*.json
+
+# ---------- IDE / OS ----------
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*.suo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- Logs ----------
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ---------- Project-specific ----------
+# Uploaded contracts must NEVER be persisted — extra safety net
+uploads/
+tmp_pdfs/
+*.pdf
+!docs/**/*.pdf
+!frontend/public/sample.pdf
+# Local Qdrant snapshots
+qdrant_storage/
+# Local Claude instructions (sensitive/internal)
+CLAUDE.md
+# Local Claude runtime/state
+.claude/

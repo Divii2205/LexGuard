@@ -1,0 +1,20 @@
+# --- Web framework ---
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.19
+pydantic==2.10.4
+pydantic-settings==2.7.1
+
+# --- Step 1 only needs the above. ---
+# The deps below are pre-listed so future steps don't need to edit this file
+# repeatedly; keep them pinned conservatively and uncomment as each step lands.
+
+# Step 3 (Gemini extraction)
+# google-genai==0.3.0
+
+# Step 6 (CUAD + retrieval)
+# qdrant-client==1.12.1
+# pypdf==5.1.0
+
+# Step 9 (deploy / rate limiting)
+# slowapi==0.1.9
