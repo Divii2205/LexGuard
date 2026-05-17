@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import type { AnalyzeResponse } from "@/types/api";
 
 interface FileUploadProps {
-  onAnalyzed: (response: AnalyzeResponse, filename: string) => void;
+  onAnalyzed: (response: AnalyzeResponse, file: File) => void;
 }
 
 export function FileUpload({ onAnalyzed }: FileUploadProps) {
@@ -30,7 +30,7 @@ export function FileUpload({ onAnalyzed }: FileUploadProps) {
           throw new Error(`Backend ${res.status}: ${body.slice(0, 200)}`);
         }
         const data = (await res.json()) as AnalyzeResponse;
-        onAnalyzed(data, file.name);
+        onAnalyzed(data, file);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Upload failed.");
       } finally {

@@ -42,3 +42,30 @@ body {
     Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+
+/* --- Citation highlights in the react-pdf text layer --- */
+.lex-highlight {
+  background: oklch(0.92 0.16 90 / 0.55);
+  border-radius: 2px;
+  cursor: pointer;
+  padding: 0 1px;
+  color: inherit;
+  transition: background-color 120ms ease;
+}
+.lex-highlight:hover {
+  background: oklch(0.88 0.18 80 / 0.7);
+}
+.lex-highlight--active {
+  background: oklch(0.78 0.2 60 / 0.85);
+  box-shadow: 0 0 0 2px oklch(0.55 0.22 27 / 0.5);
+}
+
+/* react-pdf renders its text layer over the canvas with absolute-positioned
+   spans. The text is invisible by default (color: transparent) so the
+   user sees the canvas, not the text layer. We override <mark> so the
+   highlight color shows through. */
+.react-pdf__Page__textContent .lex-highlight {
+  /* Text layer normally has color: transparent — that's fine; we only want
+     the background to be visible. */
+  color: transparent;
+}

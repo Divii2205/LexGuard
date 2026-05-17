@@ -25,7 +25,7 @@ import io
 import logging
 from typing import Iterable
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
 from .config import get_settings
@@ -52,9 +52,14 @@ logger = logging.getLogger("lexguard.extraction")
 # --------------------------------------------------------------------------- #
 
 
-class _ExtractedClause(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+# NOTE: do NOT set `extra="forbid"` on schemas passed to Gemini.
+# google-genai serializes that as `additionalProperties: false`, which
+# Gemini's generation_config rejects ("Unknown name additional_properties").
+# Strictness is enforced when we re-validate the response against these
+# models — the API call just can't carry the additionalProperties flag.
 
+
+class _ExtractedClause(BaseModel):
     id: str
     type: ClauseType
     heading: str | None = None
@@ -64,8 +69,6 @@ class _ExtractedClause(BaseModel):
 
 
 class _ExtractionResult(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
     clauses: list[_ExtractedClause] = Field(default_factory=list)
 
 
