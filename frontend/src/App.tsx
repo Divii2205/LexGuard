@@ -83,27 +83,38 @@ export default function App() {
                   <blockquote className="mb-4 border-l-2 border-[var(--color-border)] pl-3 text-sm italic text-[var(--color-muted-foreground)]">
                     {c.text}
                   </blockquote>
-                  {c.risks.map((r) => (
-                    <div key={r.id} className="space-y-2 text-sm">
-                      <p className="font-medium">{r.title}</p>
-                      <p className="text-[var(--color-muted-foreground)]">
-                        {r.plain_language}
-                      </p>
-                      {r.consequences.length ? (
-                        <ul className="list-disc space-y-1 pl-5 text-xs text-[var(--color-muted-foreground)]">
-                          {r.consequences.map((s, i) => (
-                            <li key={i}>
-                              <span className="font-semibold text-[var(--color-foreground)]">
-                                {s.trigger}
-                              </span>{" "}
-                              — {s.impact}
-                              {s.estimated_cost ? ` (${s.estimated_cost})` : ""}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </div>
-                  ))}
+                  <p className="mb-3 text-xs text-[var(--color-muted-foreground)]">
+                    Page {c.citation.page} · cited:{" "}
+                    <span className="italic">“{c.citation.quote}”</span>
+                  </p>
+                  {c.risks.length === 0 ? (
+                    <p className="rounded-md border border-dashed border-[var(--color-border)] px-3 py-2 text-xs text-[var(--color-muted-foreground)]">
+                      Risk analysis pending — lawyer / adversary / consequence
+                      agents run in step 5.
+                    </p>
+                  ) : (
+                    c.risks.map((r) => (
+                      <div key={r.id} className="space-y-2 text-sm">
+                        <p className="font-medium">{r.title}</p>
+                        <p className="text-[var(--color-muted-foreground)]">
+                          {r.plain_language}
+                        </p>
+                        {r.consequences.length ? (
+                          <ul className="list-disc space-y-1 pl-5 text-xs text-[var(--color-muted-foreground)]">
+                            {r.consequences.map((s, i) => (
+                              <li key={i}>
+                                <span className="font-semibold text-[var(--color-foreground)]">
+                                  {s.trigger}
+                                </span>{" "}
+                                — {s.impact}
+                                {s.estimated_cost ? ` (${s.estimated_cost})` : ""}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </div>
+                    ))
+                  )}
                 </article>
               ))}
             </div>

@@ -1,19 +1,22 @@
 """
 FastAPI entrypoint for LexGuard.
 
-Step 1: /analyze accepts a PDF (or any file — content is ignored) and returns
-a hardcoded AnalyzeResponse. In step 3 this becomes a real Gemini pipeline.
+Step 3: /analyze runs real Gemini Flash clause extraction when GEMINI_API_KEY
+is set. Falls back to the step-2 fixture otherwise so frontend dev keeps
+working without an API key. Per-IP rate limiting is on by default.
 """
 
 from __future__ import annotations
 
 import logging
 
-from fastapi import FastAPI, File, HTTPException, UploadFile, status
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
-from .fixtures import sample_response
+from .extraction import extract_clauses
+from .llm import LLMError, is_configured
+from .rate_limit import per_ip_rate_limit
 from .schemas import AnalyzeResponse
 
 logger = logging.getLogger("lexguard")
@@ -23,8 +26,8 @@ settings = get_settings()
 
 app = FastAPI(
     title="LexGuard API",
-    version="0.1.0",
-    description="AI contract intelligence — step 1 scaffold.",
+    version="0.2.0",
+    description="AI contract intelligence — step 3 (real Gemini clause extraction).",
 )
 
 app.add_middleware(
@@ -37,16 +40,25 @@ app.add_middleware(
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "stage": "step-1-scaffold"}
+def health() -> dict[str, object]:
+    return {
+        "status": "ok",
+        "stage": "step-3-extraction",
+        "gemini_configured": is_configured(),
+        "rate_limit_per_min": settings.analyze_rate_per_min,
+    }
 
 
-@app.post("/analyze", response_model=AnalyzeResponse)
+@app.post(
+    "/analyze",
+    response_model=AnalyzeResponse,
+    dependencies=[Depends(per_ip_rate_limit)],
+)
 async def analyze(file: UploadFile = File(...)) -> AnalyzeResponse:
-    """Accept an uploaded contract and return a (currently hardcoded) analysis.
+    """Accept an uploaded contract and return extracted clauses.
 
-    The file is read into memory, hashed, and discarded — nothing is persisted
-    to disk. Real Gemini-driven extraction lands in step 3.
+    The file is read into memory and discarded after the request. SHA-256 is
+    logged for traceability; raw clause text is never logged.
     """
     raw = await file.read()
     if len(raw) == 0:
@@ -60,7 +72,17 @@ async def analyze(file: UploadFile = File(...)) -> AnalyzeResponse:
             detail=f"File exceeds {settings.max_pdf_bytes} bytes.",
         )
 
-    response = sample_response(filename=file.filename or "uploaded.pdf", raw_bytes=raw)
+    try:
+        response = extract_clauses(filename=file.filename or "uploaded.pdf", raw_bytes=raw)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+    except LLMError as e:
+        logger.exception("Gemini extraction failed")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Upstream LLM error: {e}",
+        ) from e
+
     logger.info(
         "analyze hash=%s filename=%s clauses=%d severity=%s",
         response.document.sha256[:12],

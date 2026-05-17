@@ -2,7 +2,7 @@
 
 **AI Rights & Contract Intelligence System** — upload a contract, get an explainable, source-cited risk report powered by adversarial multi-agent reasoning over Gemini.
 
-> Status: **Step 1 — scaffold.** Backend returns hardcoded JSON. Frontend uploads a PDF and renders the response. Real Gemini calls start in step 3. See [docs/architecture.md](docs/architecture.md) for the full picture.
+> Status: **Step 3 — real Gemini clause extraction.** Backend extracts clauses from uploaded PDFs via Gemini 2.0 Flash with Pydantic-validated structured output and a server-side provenance check (the model's `quote` must be findable in the source PDF, else the clause is dropped). Without a `GEMINI_API_KEY` it falls back to the step-2 fixture so frontend dev keeps working offline. Risk analysis (lawyer / adversary / consequences) lands in step 5. See [docs/architecture.md](docs/architecture.md).
 
 ---
 
@@ -72,6 +72,13 @@ Invoke-RestMethod -Uri http://localhost:8000/analyze -Method Post -Form $form | 
 ## Environment variables
 
 See `backend/.env.example` and `frontend/.env.example`. The Gemini key is **backend-only** and never reaches the browser.
+
+### Enabling real Gemini extraction
+
+1. Get an AI Studio key at <https://aistudio.google.com/apikey>.
+2. `Copy-Item backend\.env.example backend\.env` and set `GEMINI_API_KEY=...`.
+3. Restart `uvicorn`. `/health` will report `"gemini_configured": true`.
+4. Without a key the backend still serves the fixture — no error, just a `INFO` log line saying it fell back.
 
 ## Build order
 
